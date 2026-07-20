@@ -2,7 +2,7 @@
  * Provider-specific settings helpers.
  */
 
-import type { SettingItem } from "@mariozechner/pi-tui";
+import type { SettingItem } from "@earendil-works/pi-tui";
 import type { ProviderName } from "../types.js";
 import type {
 	Settings,
@@ -14,6 +14,7 @@ import type {
 	CodexProviderSettings,
 	KiroProviderSettings,
 	ZaiProviderSettings,
+	GrokProviderSettings,
 } from "../settings-types.js";
 
 function buildBaseProviderItems(ps: BaseProviderSettings): SettingItem[] {
@@ -225,6 +226,26 @@ export function buildProviderSettingsItems(settings: Settings, provider: Provide
 		);
 	}
 
+	if (provider === "grok") {
+		const grokSettings = ps as GrokProviderSettings;
+		items.push(
+			{
+				id: "showWeek",
+				label: "Show Week Window",
+				currentValue: grokSettings.windows.showWeek ? "on" : "off",
+				values: ["on", "off"],
+				description: "Show the weekly usage window.",
+			},
+			{
+				id: "showMonth",
+				label: "Show Month Window",
+				currentValue: grokSettings.windows.showMonth ? "on" : "off",
+				values: ["on", "off"],
+				description: "Show the monthly usage window.",
+			},
+		);
+	}
+
 	return items;
 }
 
@@ -351,6 +372,18 @@ export function applyProviderSettingsChange(
 				break;
 			case "showMonthly":
 				zaiSettings.windows.showMonthly = value === "on";
+				break;
+		}
+	}
+
+	if (provider === "grok") {
+		const grokSettings = ps as GrokProviderSettings;
+		switch (id) {
+			case "showWeek":
+				grokSettings.windows.showWeek = value === "on";
+				break;
+			case "showMonth":
+				grokSettings.windows.showMonth = value === "on";
 				break;
 		}
 	}

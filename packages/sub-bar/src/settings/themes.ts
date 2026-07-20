@@ -50,6 +50,7 @@ const RANDOM_COLOR_SCHEMES: DisplaySettings["colorScheme"][] = [
 ];
 const RANDOM_BASE_TEXT_COLORS: BaseTextColor[] = ["dim", "muted", "text", "primary", "success", "warning", "error", "border", "borderMuted"];
 const RANDOM_BACKGROUND_COLORS: BaseTextColor[] = [
+	"none",
 	"text",
 	"selectedBg",
 	"userMessageBg",
@@ -174,7 +175,7 @@ export function resolveDisplayThemeTarget(
 				providerLabelColon: false,
 				providerLabelBold: true,
 				baseTextColor: "muted",
-				backgroundColor: "text",
+				backgroundColor: "none",
 				showWindowTitle: false,
 				boldWindowTitle: true,
 				showUsageLabels: false,

@@ -18,6 +18,12 @@ Monorepo for the `sub-*` extension ecosystem: a shared usage core (`sub-core`), 
 | [`@marckrenn/pi-sub-bar`](./packages/sub-bar) | UI display client (pi extension). |
 | [`@marckrenn/pi-sub-shared`](./packages/sub-shared) | Shared types + event contract (npm package). |
 
+## Grok subscription usage
+
+Grok subscription usage is mapped from Pi's built-in xAI provider. Sign in with `/login`; `sub-core` uses Pi's xAI OAuth credentials and Pi's automatic token refresh. This uses subscription usage, not metered `XAI_API_KEY` billing.
+
+The display shows a required monthly usage window and an optional weekly usage window. Base URL overrides are `PI_GROK_CLI_BASE_URL` then `GROK_CLI_BASE_URL`; the default is the Grok CLI proxy. No Grok status integration is included.
+
 ## Ideas / planned sub-* extensions
 
 | Package | Description |

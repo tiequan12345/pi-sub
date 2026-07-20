@@ -4,7 +4,7 @@
 
 import type { CoreSettings, ProviderName } from "@marckrenn/pi-sub-shared";
 import { PROVIDERS } from "@marckrenn/pi-sub-shared";
-import type { ThemeColor } from "@mariozechner/pi-coding-agent";
+import type { ThemeColor } from "@earendil-works/pi-coding-agent";
 
 /**
  * Bar display style
@@ -128,7 +128,7 @@ export type BackgroundColor = (typeof BACKGROUND_COLOR_OPTIONS)[number];
 /**
  * Base text/background color options.
  */
-export const BASE_COLOR_OPTIONS = [...DIVIDER_COLOR_OPTIONS, ...BACKGROUND_COLOR_OPTIONS] as const;
+export const BASE_COLOR_OPTIONS = [...DIVIDER_COLOR_OPTIONS, ...BACKGROUND_COLOR_OPTIONS, "none"] as const;
 
 /**
  * Base text color for widget labels
@@ -170,6 +170,7 @@ export function isBackgroundColor(value?: BaseTextColor): value is BackgroundCol
 
 export function normalizeBaseTextColor(value?: string): BaseTextColor {
 	if (!value) return "dim";
+	if (value === "none") return "none";
 	if (value === "accent" || value === "primary") return "primary";
 	if ((BASE_COLOR_OPTIONS as readonly string[]).includes(value)) {
 		return value as BaseTextColor;
@@ -254,6 +255,13 @@ export interface ZaiProviderSettings extends BaseProviderSettings {
 	};
 }
 
+export interface GrokProviderSettings extends BaseProviderSettings {
+	windows: {
+		showWeek: boolean;
+		showMonth: boolean;
+	};
+}
+
 export interface ProviderSettingsMap {
 	anthropic: AnthropicProviderSettings;
 	copilot: CopilotProviderSettings;
@@ -262,6 +270,7 @@ export interface ProviderSettingsMap {
 	codex: CodexProviderSettings;
 	kiro: KiroProviderSettings;
 	zai: ZaiProviderSettings;
+	grok: GrokProviderSettings;
 }
 
 export type { BehaviorSettings, CoreSettings } from "@marckrenn/pi-sub-shared";
@@ -464,6 +473,13 @@ export function getDefaultSettings(): Settings {
 					showMonthly: true,
 				},
 			},
+			grok: {
+				showStatus: false,
+				windows: {
+					showWeek: true,
+					showMonth: true,
+				},
+			},
 		},
 		display: {
 			alignment: "split",
@@ -495,7 +511,7 @@ export function getDefaultSettings(): Settings {
 			providerLabelColon: false,
 			providerLabelBold: true,
 			baseTextColor: "muted",
-			backgroundColor: "text",
+			backgroundColor: "none",
 			showWindowTitle: true,
 			boldWindowTitle: true,
 			showUsageLabels: true,

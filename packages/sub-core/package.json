@@ -30,6 +30,6 @@
     "@marckrenn/pi-sub-shared": "^1.3.0"
   },
   "peerDependencies": {
-    "@mariozechner/pi-coding-agent": "*"
+    "@earendil-works/pi-coding-agent": "*"
   }
 }

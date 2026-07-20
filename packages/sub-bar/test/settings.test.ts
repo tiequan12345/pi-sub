@@ -1,10 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import type { Theme } from "@mariozechner/pi-coding-agent";
-import { visibleWidth } from "@mariozechner/pi-tui";
+import type { Theme } from "@earendil-works/pi-coding-agent";
+import { visibleWidth } from "@earendil-works/pi-tui";
 import { formatUsageStatus, formatUsageWindowParts } from "../src/formatting.js";
 import { buildDisplayShareString, decodeDisplayShareString } from "../src/share.js";
 import { applyDisplayChange } from "../src/settings/display.js";
+import { applyProviderSettingsChange, buildProviderSettingsItems } from "../src/providers/settings.js";
 import { buildDisplayThemeItems, saveDisplayTheme, upsertDisplayTheme } from "../src/settings/themes.js";
 import { getDefaultSettings, resolveBaseTextColor } from "../src/settings-types.js";
 import type { UsageSnapshot } from "../src/types.js";
@@ -215,4 +216,27 @@ test("decodeDisplayShareString rejects invalid payloads", () => {
 
 	const nonObjectPayload = Buffer.from(JSON.stringify(42)).toString("base64url");
 	assert.equal(decodeDisplayShareString(`Name:${nonObjectPayload}`), null);
+});
+
+test("Grok defaults hide status and show both windows", () => {
+	const settings = getDefaultSettings();
+
+	assert.equal(settings.providers.grok.showStatus, false);
+	assert.deepEqual(settings.providers.grok.windows, {
+		showWeek: true,
+		showMonth: true,
+	});
+});
+
+test("Grok settings expose and apply window toggles", () => {
+	const settings = getDefaultSettings();
+	const items = buildProviderSettingsItems(settings, "grok");
+
+	assert.equal(items.find((item) => item.id === "showWeek")?.label, "Show Week Window");
+	assert.equal(items.find((item) => item.id === "showMonth")?.label, "Show Month Window");
+
+	applyProviderSettingsChange(settings, "grok", "showWeek", "off");
+	applyProviderSettingsChange(settings, "grok", "showMonth", "off");
+	assert.equal(settings.providers.grok.windows.showWeek, false);
+	assert.equal(settings.providers.grok.windows.showMonth, false);
 });

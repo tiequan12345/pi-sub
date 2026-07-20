@@ -137,6 +137,14 @@ const zaiWindowVisible: ProviderMetadata["isWindowVisible"] = (_usage, window, s
 	return true;
 };
 
+const grokWindowVisible: ProviderMetadata["isWindowVisible"] = (_usage, window, settings) => {
+	if (!settings) return true;
+	const ps = settings.providers.grok;
+	if (window.label === "Week") return ps.windows.showWeek;
+	if (window.label === "Month") return ps.windows.showMonth;
+	return true;
+};
+
 const anthropicExtras: ProviderMetadata["getExtras"] = (usage, settings) => {
 	const extras: UsageExtra[] = [];
 	const showExtraWindow = settings?.providers.anthropic.windows.showExtra ?? true;
@@ -195,5 +203,9 @@ export const PROVIDER_METADATA: Record<ProviderName, ProviderMetadata> = {
 	zai: {
 		...BASE_METADATA.zai,
 		isWindowVisible: zaiWindowVisible,
+	},
+	grok: {
+		...BASE_METADATA.grok,
+		isWindowVisible: grokWindowVisible,
 	},
 };

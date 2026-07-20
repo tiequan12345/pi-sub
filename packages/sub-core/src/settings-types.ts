@@ -41,7 +41,7 @@ export interface Settings extends CoreSettings {
 /**
  * Current settings version
  */
-export const SETTINGS_VERSION = 3;
+export const SETTINGS_VERSION = 4;
 
 /**
  * Default settings
@@ -91,5 +91,14 @@ function deepMerge<T extends object>(target: T, source: Partial<T>): T {
  * Merge settings with defaults (no legacy migrations).
  */
 export function mergeSettings(loaded: Partial<Settings>): Settings {
-	return deepMerge(getDefaultSettings(), loaded);
+	const merged = deepMerge(getDefaultSettings(), loaded);
+	const providerOrder: ProviderName[] = [];
+	const loadedProviderOrder = Array.isArray(merged.providerOrder) ? merged.providerOrder : [];
+	for (const provider of loadedProviderOrder) {
+		if (!providerOrder.includes(provider)) providerOrder.push(provider);
+	}
+	for (const provider of PROVIDERS) {
+		if (!providerOrder.includes(provider)) providerOrder.push(provider);
+	}
+	return { ...merged, providerOrder };
 }

@@ -2,7 +2,7 @@
  * Shared types and metadata for sub-* extensions.
  */
 
-export const PROVIDERS = ["anthropic", "copilot", "gemini", "antigravity", "codex", "kiro", "zai"] as const;
+export const PROVIDERS = ["anthropic", "copilot", "gemini", "antigravity", "codex", "kiro", "zai", "grok"] as const;
 
 export type ProviderName = (typeof PROVIDERS)[number];
 
@@ -73,6 +73,7 @@ export interface CoreProviderSettingsMap {
 	codex: CoreProviderSettings;
 	kiro: CoreProviderSettings;
 	zai: CoreProviderSettings;
+	grok: CoreProviderSettings;
 }
 
 export interface BehaviorSettings {
@@ -192,7 +193,11 @@ export const PROVIDER_METADATA: Record<ProviderName, ProviderMetadata> = {
 	},
 	zai: {
 		displayName: "z.ai",
-		detection: { providerTokens: ["zai", "z.ai", "xai"], modelTokens: [] },
+		detection: { providerTokens: ["zai", "z.ai"], modelTokens: [] },
+	},
+	grok: {
+		displayName: "Grok Plan",
+		detection: { providerTokens: ["xai", "grok"], modelTokens: ["grok"] },
 	},
 };
 

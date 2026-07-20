@@ -27,8 +27,37 @@ interface CodexAdditionalRateLimit {
 }
 
 /**
+ * Resolve the active openai-codex credential ID from multi-auth.json.
+ * Falls back to "openai-codex" if multi-auth state is unavailable.
+ */
+function resolveActiveCodexCredentialId(deps: Dependencies): string {
+	const multiAuthPath = path.join(deps.homedir(), ".pi", "agent", "multi-auth.json");
+	try {
+		if (deps.fileExists(multiAuthPath)) {
+			const ma = JSON.parse(deps.readFile(multiAuthPath) ?? "{}");
+			const provider = ma?.providers?.["openai-codex"];
+			if (provider) {
+				// Prefer manualActiveCredentialId (set by user), then derive from activeIndex
+				if (provider.manualActiveCredentialId) {
+					return provider.manualActiveCredentialId;
+				}
+				const ids: string[] = provider.credentialIds;
+				const idx: number = provider.activeIndex ?? 0;
+				if (Array.isArray(ids) && ids.length > 0 && idx >= 0 && idx < ids.length) {
+					return ids[idx];
+				}
+			}
+		}
+	} catch {
+		// Ignore parse errors
+	}
+	return "openai-codex";
+}
+
+/**
  * Load Codex credentials from auth.json
- * First tries pi's auth.json, then falls back to legacy codex location
+ * Respects the active credential selected by pi-multi-auth.
+ * Falls back to legacy codex location if pi auth is unavailable.
  */
 function loadCodexCredentials(deps: Dependencies): { accessToken?: string; accountId?: string } {
 	// Explicit override via env var
@@ -43,11 +72,23 @@ function loadCodexCredentials(deps: Dependencies): { accessToken?: string; accou
 		return { accessToken: envAccessToken, accountId: envAccountId || undefined };
 	}
 
+	// Resolve which codex credential is active in multi-auth
+	const activeCredentialId = resolveActiveCodexCredentialId(deps);
+
 	// Try pi's auth.json first
 	const piAuthPath = path.join(deps.homedir(), ".pi", "agent", "auth.json");
 	try {
 		if (deps.fileExists(piAuthPath)) {
 			const data = JSON.parse(deps.readFile(piAuthPath) ?? "{}");
+			// Use the active credential from multi-auth
+			const cred = data[activeCredentialId];
+			if (cred?.access) {
+				return {
+					accessToken: cred.access,
+					accountId: cred.accountId,
+				};
+			}
+			// Fallback to default key if active credential not found
 			if (data["openai-codex"]?.access) {
 				return {
 					accessToken: data["openai-codex"].access,

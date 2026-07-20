@@ -36,6 +36,7 @@ https://github.com/user-attachments/assets/d61d82f6-afd0-45fc-82f3-69910543aa7a
 | OpenAI Codex | Primary/secondary windows | ✅ |
 | AWS Kiro | Credits | - |
 | z.ai | Tokens/monthly limits | - |
+| Grok (xAI subscription) | Required monthly, optional weekly windows | - |
 
 ### Provider Feature Matrix
 
@@ -48,6 +49,7 @@ https://github.com/user-attachments/assets/d61d82f6-afd0-45fc-82f3-69910543aa7a
 | OpenAI Codex | Primary, Secondary | - | ✅ | ✅ | Credits not yet supported (PRs welcome!) |
 | AWS Kiro | Credits | - | - | - | - |
 | z.ai | Tokens, Monthly | - | - | - | API quota limits |
+| Grok (xAI subscription) | Monthly, optional weekly | - | - | - | Pi xAI OAuth; not metered API billing |
 
 ## Installation
 
@@ -140,6 +142,12 @@ Credentials are loaded by sub-core from:
 - Provider-specific locations (e.g., `~/.codex/auth.json`, `~/.gemini/oauth_creds.json`)
 - macOS Keychain for Claude Code credentials
 - Environment variables (e.g., `Z_AI_API_KEY`)
+
+### Grok subscription usage
+
+Grok subscription usage is mapped from Pi's built-in xAI provider. Sign in with `/login`; sub-core uses Pi's xAI OAuth credentials and Pi's automatic token refresh. It does not use metered `XAI_API_KEY` billing.
+
+The widget shows a required monthly usage window and an optional weekly usage window. Base URL overrides are `PI_GROK_CLI_BASE_URL` then `GROK_CLI_BASE_URL`; the default is the Grok CLI proxy. No Grok status integration is included.
 
 ## Development
 

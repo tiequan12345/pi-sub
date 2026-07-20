@@ -8,6 +8,7 @@ Shared usage data core for pi extensions. Sub-core owns fetching, caching, provi
 - Deduplicates requests via shared cache/lock
 - Emits updates for display-focused extensions (e.g. `sub-bar`) and non-UI tooling extensions
 - Supports Antigravity usage via auth.json (`google-antigravity`)
+- Supports Grok subscription usage through Pi's built-in xAI provider
 
 ## Installation
 
@@ -69,6 +70,12 @@ Usage refresh controls cache/usage updates, while status refresh controls incide
 
 Antigravity usage requires an OAuth token in `~/.pi/agent/auth.json` under the `google-antigravity` key.
 
+### Grok subscription usage
+
+Grok subscription usage is mapped from Pi's built-in xAI provider. Sign in with `/login`; sub-core uses Pi's xAI OAuth credentials and Pi's automatic token refresh. It does not use metered `XAI_API_KEY` billing.
+
+The monthly usage window is required, while the weekly usage window is optional. Base URL overrides are `PI_GROK_CLI_BASE_URL` then `GROK_CLI_BASE_URL`; the default is the Grok CLI proxy. No Grok status integration is included.
+
 Anthropic extra usage formatting is controlled in Provider Settings (currency symbol + decimal separator).
 
 Settings are stored in `~/.pi/agent/pi-sub-core-settings.json` (migrated from the legacy extension `settings.json` when present; the legacy file is removed after a successful migration).
@@ -100,6 +107,7 @@ Legacy cache files next to the extension entry or in the agent root are migrated
 | OpenAI Codex | Primary/secondary windows | ✅ | Credits not yet supported (PRs welcome!) |
 | AWS Kiro | Credits | - | Credits not yet supported (PRs welcome!) |
 | z.ai | Tokens/monthly limits | - | API quota limits |
+| Grok (xAI subscription) | Required monthly, optional weekly windows | - | Uses Pi xAI OAuth; not metered `XAI_API_KEY` billing |
 
 ## Development
 

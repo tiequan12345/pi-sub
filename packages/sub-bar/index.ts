@@ -4,8 +4,8 @@
  * Only shows stats for the currently selected provider.
  */
 
-import type { ExtensionAPI, ExtensionContext, Theme, ThemeColor } from "@mariozechner/pi-coding-agent";
-import { Container, Input, SelectList, Spacer, Text, truncateToWidth, wrapTextWithAnsi, visibleWidth } from "@mariozechner/pi-tui";
+import type { ExtensionAPI, ExtensionContext, Theme, ThemeColor } from "@earendil-works/pi-coding-agent";
+import { Container, Input, SelectList, Spacer, Text, truncateToWidth, wrapTextWithAnsi, visibleWidth } from "@earendil-works/pi-tui";
 import * as fs from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,7 +14,7 @@ import { type Settings, type BaseTextColor } from "./src/settings-types.js";
 import { isBackgroundColor, resolveBaseTextColor, resolveDividerColor } from "./src/settings-types.js";
 import { buildDividerLine } from "./src/dividers.js";
 import type { CoreSettings } from "@marckrenn/pi-sub-shared";
-import type { KeyId } from "@mariozechner/pi-tui";
+import type { KeyId } from "@earendil-works/pi-tui";
 import { formatUsageStatus, formatUsageStatusWithWidth } from "./src/formatting.js";
 import type { ContextInfo } from "./src/formatting.js";
 import { clearSettingsCache, loadSettings, saveSettings, SETTINGS_PATH } from "./src/settings.js";
@@ -41,6 +41,7 @@ type SubCoreAction = {
 };
 
 function applyBackground(lines: string[], theme: Theme, color: BaseTextColor, width: number): string[] {
+	if (color === "none") return lines;
 	const bgAnsi = isBackgroundColor(color)
 		? theme.getBgAnsi(color as Parameters<Theme["getBgAnsi"]>[0])
 		: theme.getFgAnsi(resolveDividerColor(color)).replace(/\x1b\[38;/g, "\x1b[48;").replace(/\x1b\[39m/g, "\x1b[49m");
@@ -133,65 +134,12 @@ export default function createExtension(pi: ExtensionAPI) {
 	let coreAvailable = false;
 	let coreSettings: CoreSettings = getFallbackCoreSettings(settings);
 	let fetchFailureTimer: NodeJS.Timeout | undefined;
-	const antigravityHiddenModels = new Set(["tab_flash_lite_preview"]);
 	let settingsWatcher: fs.FSWatcher | undefined;
 	let settingsPoll: NodeJS.Timeout | undefined;
 	let settingsDebounce: NodeJS.Timeout | undefined;
 	let settingsSnapshot = "";
 	let settingsMtimeMs = 0;
 	let settingsWatchStarted = false;
-	let subCoreBootstrapAttempted = false;
-
-	async function probeSubCore(timeoutMs = 200): Promise<boolean> {
-		return new Promise((resolve) => {
-			let resolved = false;
-			const timer = setTimeout(() => {
-				if (!resolved) {
-					resolved = true;
-					resolve(false);
-				}
-			}, timeoutMs);
-
-			const request: SubCoreRequest = {
-				type: "current",
-				reply: () => {
-					if (resolved) return;
-					resolved = true;
-					clearTimeout(timer);
-					resolve(true);
-				},
-			};
-			pi.events.emit("sub-core:request", request);
-		});
-	}
-
-	async function ensureSubCoreLoaded(): Promise<void> {
-		if (subCoreBootstrapAttempted) return;
-		subCoreBootstrapAttempted = true;
-		const hasCore = await probeSubCore();
-		if (hasCore) return;
-		try {
-			const bundledUrl = new URL("./node_modules/@marckrenn/pi-sub-core/index.ts", import.meta.url);
-			const module = await import(bundledUrl.toString());
-			const createCore = module.default as undefined | ((api: ExtensionAPI) => void | Promise<void>);
-			if (typeof createCore === "function") {
-				void createCore(pi);
-				return;
-			}
-		} catch {
-			// Fall back to package resolution
-		}
-		try {
-			const module = await import("@marckrenn/pi-sub-core");
-			const createCore = module.default as undefined | ((api: ExtensionAPI) => void | Promise<void>);
-			if (typeof createCore === "function") {
-				void createCore(pi);
-			}
-		} catch (error) {
-			console.warn("Failed to auto-load sub-core:", error);
-		}
-	}
-
 
 	async function promptImportAction(ctx: ExtensionContext): Promise<"save-apply" | "save" | "cancel"> {
 		return new Promise((resolve) => {
@@ -664,7 +612,6 @@ export default function createExtension(pi: ExtensionAPI) {
 
 	function renderCurrent(ctx: ExtensionContext): void {
 		if (!coreAvailable) {
-			renderUsageWidget(ctx, undefined, "pi-sub-core required. install with: pi install npm:@marckrenn/pi-sub-core");
 			return;
 		}
 		const usage = resolveDisplayedUsage();
@@ -985,7 +932,6 @@ export default function createExtension(pi: ExtensionAPI) {
 
 		const sessionContext = ctx;
 		void (async () => {
-			await ensureSubCoreLoaded();
 			if (!lastContext || lastContext !== sessionContext || !uiEnabled) return;
 			const state = await requestCoreState();
 			if (!lastContext || lastContext !== sessionContext || !uiEnabled) return;

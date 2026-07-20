@@ -2,7 +2,7 @@
  * sub-core - Shared usage data core for sub-* extensions.
  */
 
-import type { ExtensionAPI, ExtensionContext } from "@mariozechner/pi-coding-agent";
+import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Type } from "@sinclair/typebox";
 import * as fs from "node:fs";
 import type { Dependencies, ProviderName, SubCoreState, UsageSnapshot } from "./src/types.js";
@@ -70,6 +70,10 @@ function stripUsageProvider(usage?: UsageSnapshot): Omit<UsageSnapshot, "provide
 	if (!usage) return undefined;
 	const { provider: _provider, ...rest } = usage;
 	return rest;
+}
+
+function bindModelRegistry(ctx: ExtensionContext, deps: Dependencies): void {
+	if (ctx.modelRegistry) deps.modelRegistry = ctx.modelRegistry;
 }
 
 /**
@@ -160,6 +164,7 @@ export default function createExtension(pi: ExtensionAPI, deps: Dependencies = c
 		options?: { force?: boolean; allowStaleCache?: boolean; skipFetch?: boolean }
 	) {
 		lastContext = ctx;
+		bindModelRegistry(ctx, deps);
 		ensureSettingsLoaded();
 		try {
 			await controller.refresh(ctx, settings, controllerState, emitUpdate, options);
@@ -175,6 +180,7 @@ export default function createExtension(pi: ExtensionAPI, deps: Dependencies = c
 		options?: { force?: boolean; allowStaleCache?: boolean; skipFetch?: boolean }
 	) {
 		lastContext = ctx;
+		bindModelRegistry(ctx, deps);
 		ensureSettingsLoaded();
 		try {
 			await controller.refreshStatus(ctx, settings, controllerState, emitUpdate, options);
@@ -186,6 +192,7 @@ export default function createExtension(pi: ExtensionAPI, deps: Dependencies = c
 	}
 
 	async function cycleProvider(ctx: ExtensionContext): Promise<void> {
+		bindModelRegistry(ctx, deps);
 		ensureSettingsLoaded();
 		await controller.cycleProvider(ctx, settings, controllerState, emitUpdate);
 	}
@@ -309,7 +316,8 @@ export default function createExtension(pi: ExtensionAPI, deps: Dependencies = c
 		settingsPoll.unref?.();
 	}
 
-	async function getEntries(force?: boolean): Promise<ProviderUsageEntry[]> {
+	async function getEntries(force?: boolean, ctx?: ExtensionContext): Promise<ProviderUsageEntry[]> {
+		if (ctx) bindModelRegistry(ctx, deps);
 		ensureSettingsLoaded();
 		const enabledProviders = controller.getEnabledProviders(settings);
 		if (enabledProviders.length === 0) return [];
@@ -347,9 +355,9 @@ export default function createExtension(pi: ExtensionAPI, deps: Dependencies = c
 			parameters: Type.Object({
 				force: Type.Optional(Type.Boolean({ description: "Force refresh" })),
 			}),
-			async execute(_toolCallId, params, _signal, _onUpdate, _ctx) {
+			async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
 				const { force } = params as { force?: boolean };
-				const entries = await getEntries(force ?? true);
+				const entries = await getEntries(force ?? true, ctx);
 				const payload = entries.map((entry) => ({
 					provider: entry.provider,
 					usage: stripUsageProvider(entry.usage),
@@ -416,7 +424,7 @@ export default function createExtension(pi: ExtensionAPI, deps: Dependencies = c
 		ensureSettingsLoaded();
 		const request = payload as SubCoreRequest;
 		if (request.type === "entries") {
-			const entries = await getEntries(request.force);
+			const entries = await getEntries(request.force, lastContext);
 			if (lastContext && settings.statusRefresh.refreshInterval > 0) {
 				await refreshStatus(lastContext, { force: request.force });
 			}

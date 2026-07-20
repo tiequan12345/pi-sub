@@ -21,6 +21,7 @@ export function createDeps(options?: {
 	execFileSync?: Dependencies["execFileSync"];
 	env?: NodeJS.ProcessEnv;
 	homedir?: string;
+	modelRegistry?: Dependencies["modelRegistry"];
 }): { deps: Dependencies; files: Map<string, string> } {
 	const files = new Map<string, string>(Object.entries(options?.files ?? {}));
 	const homedir = options?.homedir ?? "/home/test";
@@ -38,6 +39,7 @@ export function createDeps(options?: {
 			}),
 		homedir: () => homedir,
 		env: options?.env ?? {},
+		modelRegistry: options?.modelRegistry,
 	};
 
 	return { deps, files };

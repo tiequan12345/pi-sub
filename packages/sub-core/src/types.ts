@@ -3,6 +3,7 @@
  */
 
 import type { ExecFileSyncOptionsWithStringEncoding } from "node:child_process";
+import type { ModelRegistry } from "@earendil-works/pi-coding-agent";
 
 export type {
 	ProviderName,
@@ -30,4 +31,5 @@ export interface Dependencies {
 	execFileSync: (file: string, args: string[], options?: ExecFileSyncOptionsWithStringEncoding) => string;
 	homedir: () => string;
 	env: NodeJS.ProcessEnv;
+	modelRegistry?: ModelRegistry;
 }

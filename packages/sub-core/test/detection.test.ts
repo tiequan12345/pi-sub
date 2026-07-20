@@ -22,3 +22,14 @@ test("detectProviderFromModel handles overlapping provider tokens", () => {
 	const provider = detectProviderFromModel({ provider: "z.ai", id: "model" });
 	assert.equal(provider, "zai");
 });
+
+test("detectProviderFromModel detects xAI as Grok", () => {
+	assert.equal(detectProviderFromModel({ provider: "xAI", id: "model" }), "grok");
+	assert.equal(detectProviderFromModel({ provider: "grok", id: "model" }), "grok");
+	assert.equal(detectProviderFromModel({ id: "grok-code" }), "grok");
+});
+
+test("detectProviderFromModel keeps zai separate from xAI", () => {
+	assert.equal(detectProviderFromModel({ provider: "zai", id: "model" }), "zai");
+	assert.equal(detectProviderFromModel({ provider: "z.ai", id: "model" }), "zai");
+});

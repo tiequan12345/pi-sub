@@ -1,4 +1,4 @@
-import type { Component, SettingItem, SettingsListTheme } from "@mariozechner/pi-tui";
+import type { Component, SettingItem, SettingsListTheme } from "@earendil-works/pi-tui";
 import {
 	Input,
 	fuzzyFilter,
@@ -6,7 +6,7 @@ import {
 	truncateToWidth,
 	visibleWidth,
 	wrapTextWithAnsi,
-} from "@mariozechner/pi-tui";
+} from "@earendil-works/pi-tui";
 
 export interface SettingsListOptions {
 	enableSearch?: boolean;

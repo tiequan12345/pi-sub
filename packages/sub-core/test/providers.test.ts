@@ -7,6 +7,7 @@ import { AntigravityProvider } from "../src/providers/impl/antigravity.js";
 import { CodexProvider } from "../src/providers/impl/codex.js";
 import { KiroProvider } from "../src/providers/impl/kiro.js";
 import { ZaiProvider } from "../src/providers/impl/zai.js";
+import { GrokProvider } from "../src/providers/impl/grok.js";
 import { createDeps, createJsonResponse, getAuthPath } from "./helpers.js";
 import type { UsageSnapshot } from "../src/types.js";
 
@@ -350,6 +351,121 @@ test("kiro parses credits when percent is missing", async () => {
 	const usage = await provider.fetchUsage(deps);
 	assert.equal(Math.round(usage.windows[0]?.usedPercent ?? 0), 15);
 });
+
+test("grok resolves xAI OAuth and parses weekly/monthly usage", async () => {
+	const provider = new GrokProvider();
+	const urls: string[] = [];
+	const authHeaders: Array<Record<string, string>> = [];
+	let refreshes = 0;
+	const registry = {
+		refresh: async () => { refreshes += 1; },
+		getAll: () => [{ provider: "xai", id: "grok-4" }],
+		isUsingOAuth: () => true,
+		getApiKeyForProvider: async (name: string) => name === "xai" ? "oauth-token" : undefined,
+		getApiKeyAndHeaders: async () => ({ ok: true as const, apiKey: "oauth-token" }),
+		getProviderAuthStatus: () => ({ configured: true, source: "stored" }),
+	};
+	const { deps } = createDeps({
+		env: { PI_GROK_CLI_BASE_URL: "https://primary.example/v1///", GROK_CLI_BASE_URL: "https://fallback.example", XAI_API_KEY: "ignored" },
+		modelRegistry: registry,
+		fetch: async (url, init) => {
+			urls.push(String(url));
+			authHeaders.push((init?.headers ?? {}) as Record<string, string>);
+			if (String(url).includes("format=credits")) {
+				return createJsonResponse({ config: { currentPeriod: { type: "USAGE_PERIOD_TYPE_WEEKLY" }, billingPeriodEnd: "2026-07-27T00:00:00Z" } });
+			}
+			return createJsonResponse({ config: { monthlyLimit: { val: 100 }, used: { val: 125 }, billingPeriodEnd: "2026-08-01T00:00:00Z" } });
+		},
+	});
+
+	assert.equal(provider.hasCredentials(deps), true);
+	const usage = await provider.fetchUsage(deps);
+	assert.deepEqual(usage.windows.map((window) => window.label), ["Week", "Month"]);
+	assert.equal(usage.windows[0]?.usedPercent, 0);
+	assert.equal(usage.windows[1]?.usedPercent, 100);
+	assert.equal(refreshes, 0);
+	assert.deepEqual(urls, [
+		"https://primary.example/v1/billing",
+		"https://primary.example/v1/billing?format=credits",
+	]);
+	assert.equal(authHeaders[0]?.Authorization, "Bearer oauth-token");
+	assert.equal(authHeaders[0]?.["x-xai-token-auth"], "xai-grok-cli");
+	assert.equal(authHeaders[0]?.accept, "application/json");
+});
+
+test("grok rejects an API key without Pi OAuth", async () => {
+	const provider = new GrokProvider();
+	const { deps } = createDeps({ env: { XAI_API_KEY: "api-key" } });
+	assert.equal(provider.hasCredentials(deps), false);
+	assert.equal((await provider.fetchUsage(deps)).error?.code, "NO_CREDENTIALS");
+});
+
+test("grok rejects stored auth when xAI model is not OAuth", async () => {
+	const provider = new GrokProvider();
+	let fetches = 0;
+	const registry = {
+		refresh: async () => {},
+		getAll: () => [{ provider: "xai", id: "grok-4" }],
+		isUsingOAuth: () => false,
+		getApiKeyForProvider: async () => "api-key",
+		getApiKeyAndHeaders: async () => ({ ok: true as const, apiKey: "api-key" }),
+		getProviderAuthStatus: () => ({ configured: true, source: "stored" }),
+	};
+	const { deps } = createDeps({
+		modelRegistry: registry,
+		fetch: async () => {
+			fetches += 1;
+			return createJsonResponse({});
+		},
+	});
+
+	assert.equal(provider.hasCredentials(deps), false);
+	assert.equal((await provider.fetchUsage(deps)).error?.code, "NO_CREDENTIALS");
+	assert.equal(fetches, 0);
+});
+
+test("grok returns monthly usage when weekly fetch fails", async () => {
+	const provider = new GrokProvider();
+	const registry = {
+		refresh: async () => {},
+		getAll: () => [{ provider: "xai", id: "grok-4" }],
+		isUsingOAuth: () => true,
+		getApiKeyForProvider: async () => "oauth-token",
+		getApiKeyAndHeaders: async () => ({ ok: true as const, apiKey: "oauth-token" }),
+		getProviderAuthStatus: () => ({ configured: true, source: "stored" }),
+	};
+	let call = 0;
+	const { deps } = createDeps({
+		modelRegistry: registry,
+		fetch: async () => {
+			call += 1;
+			if (call === 1) return createJsonResponse({ config: { monthlyLimit: { val: 10 }, used: { val: 2 }, billingPeriodEnd: "2026-08-01T00:00:00Z" } });
+			throw new Error("weekly failed");
+		},
+	});
+
+	const usage = await provider.fetchUsage(deps);
+	assert.deepEqual(usage.windows.map((window) => window.label), ["Month"]);
+});
+
+const grokRegistry = {
+	refresh: async () => {},
+	getAll: () => [{ provider: "xai", id: "grok-4" }],
+	isUsingOAuth: () => true,
+	getApiKeyForProvider: async () => "oauth-token",
+	getApiKeyAndHeaders: async () => ({ ok: true as const, apiKey: "oauth-token" }),
+	getProviderAuthStatus: () => ({ configured: true, source: "stored" }),
+};
+for (const [name, fetch, code] of [
+	["HTTP", async () => createJsonResponse({}, { ok: false, status: 503 }), "HTTP_ERROR"],
+	["malformed", async () => createJsonResponse({ config: { monthlyLimit: { val: 0 }, used: { val: 1 }, billingPeriodEnd: "2026-08-01T00:00:00Z" } }), "API_ERROR"],
+] as const) {
+	test(`grok monthly ${name} error`, async () => {
+		const { deps } = createDeps({ modelRegistry: grokRegistry, fetch });
+		const usage = await new GrokProvider().fetchUsage(deps);
+		assert.equal(usage.error?.code, code);
+	});
+}
 
 test("zai reports api errors and parses limits", async () => {
 	const provider = new ZaiProvider();

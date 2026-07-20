@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { getUsageExtras } from "../src/providers/extras.js";
+import { shouldShowWindow } from "../src/providers/windows.js";
 import { getDefaultSettings } from "../src/settings-types.js";
 import type { UsageSnapshot } from "../src/types.js";
 
@@ -11,6 +12,17 @@ function buildCopilotUsage(): UsageSnapshot {
 		windows: [],
 		requestsRemaining: 100,
 		requestsEntitlement: 200,
+	};
+}
+
+function buildGrokUsage(): UsageSnapshot {
+	return {
+		provider: "grok",
+		displayName: "Grok",
+		windows: [
+			{ label: "Week", usedPercent: 10 },
+			{ label: "Month", usedPercent: 20 },
+		],
 	};
 }
 
@@ -39,4 +51,20 @@ test("copilot extras respect toggle settings", () => {
 	assert.equal(withMultiplierOnly.length, 1);
 	assert.ok(withMultiplierOnly[0].label.includes("Model multiplier: 0x"));
 	assert.ok(!withMultiplierOnly[0].label.includes("req. left"));
+});
+
+test("Grok window visibility respects each toggle", () => {
+	const settings = getDefaultSettings();
+	const usage = buildGrokUsage();
+	const [week, month] = usage.windows;
+
+	assert.equal(shouldShowWindow(usage, week, settings), true);
+	assert.equal(shouldShowWindow(usage, month, settings), true);
+
+	settings.providers.grok.windows.showWeek = false;
+	assert.equal(shouldShowWindow(usage, week, settings), false);
+	assert.equal(shouldShowWindow(usage, month, settings), true);
+
+	settings.providers.grok.windows.showMonth = false;
+	assert.equal(shouldShowWindow(usage, month, settings), false);
 });
