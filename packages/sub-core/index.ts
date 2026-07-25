@@ -76,6 +76,29 @@ function bindModelRegistry(ctx: ExtensionContext, deps: Dependencies): void {
 	if (ctx.modelRegistry) deps.modelRegistry = ctx.modelRegistry;
 }
 
+const ROTATOR_REQUEST_CHANNEL = "codex-rotator:current:request";
+const ROTATOR_REQUEST_TIMEOUT_MS = 200;
+
+/** Ask pi-codex-rotator in-process for the currently selected Codex credential id. */
+function createRotatorCredentialResolver(events: {
+	emit: (channel: string, data: unknown) => void;
+}): () => Promise<string | undefined> {
+	return () =>
+		new Promise((resolve) => {
+			let settled = false;
+			const finish = (id: string | undefined): void => {
+				if (settled) return;
+				settled = true;
+				clearTimeout(timer);
+				resolve(id);
+			};
+			const timer = setTimeout(() => finish(undefined), ROTATOR_REQUEST_TIMEOUT_MS);
+			events.emit(ROTATOR_REQUEST_CHANNEL, {
+				reply: (result: { credentialId?: string } | undefined) => finish(result?.credentialId),
+			});
+		});
+}
+
 /**
  * Create the extension
  */
@@ -84,6 +107,8 @@ export default function createExtension(pi: ExtensionAPI, deps: Dependencies = c
 		return;
 	}
 	subCoreGlobal.__piSubCore = { active: true };
+
+	deps.resolveActiveCodexCredential ??= createRotatorCredentialResolver(pi.events);
 
 	let usageRefreshInterval: ReturnType<typeof setInterval> | undefined;
 	let statusRefreshInterval: ReturnType<typeof setInterval> | undefined;

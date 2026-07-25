@@ -21,6 +21,7 @@ export function createDeps(options?: {
 	execFileSync?: Dependencies["execFileSync"];
 	env?: NodeJS.ProcessEnv;
 	homedir?: string;
+	agentDir?: () => string;
 	modelRegistry?: Dependencies["modelRegistry"];
 }): { deps: Dependencies; files: Map<string, string> } {
 	const files = new Map<string, string>(Object.entries(options?.files ?? {}));
@@ -38,6 +39,7 @@ export function createDeps(options?: {
 				throw new Error("execFileSync not mocked");
 			}),
 		homedir: () => homedir,
+		agentDir: options?.agentDir ?? (() => path.join(homedir, ".pi", "agent")),
 		env: options?.env ?? {},
 		modelRegistry: options?.modelRegistry,
 	};
@@ -47,4 +49,8 @@ export function createDeps(options?: {
 
 export function getAuthPath(home: string): string {
 	return path.join(home, ".pi", "agent", "auth.json");
+}
+
+export function getPoolPath(home: string): string {
+	return path.join(home, ".pi", "agent", "codex-pool.json");
 }

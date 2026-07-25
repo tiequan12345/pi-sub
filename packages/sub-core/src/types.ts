@@ -30,6 +30,13 @@ export interface Dependencies {
 	// Use static commands/args only (no user-controlled input).
 	execFileSync: (file: string, args: string[], options?: ExecFileSyncOptionsWithStringEncoding) => string;
 	homedir: () => string;
+	agentDir: () => string;
 	env: NodeJS.ProcessEnv;
 	modelRegistry?: ModelRegistry;
+	/**
+	 * Ask a sibling extension (pi-codex-rotator) in-process for the currently
+	 * selected Codex credential id. Resolves undefined when no extension answers.
+	 * Optional; only wired in the live runtime.
+	 */
+	resolveActiveCodexCredential?: () => Promise<string | undefined>;
 }

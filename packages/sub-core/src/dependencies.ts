@@ -6,6 +6,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import { execFileSync } from "node:child_process";
 import type { ExecFileSyncOptionsWithStringEncoding } from "node:child_process";
+import { getAgentDir } from "@earendil-works/pi-coding-agent";
 import type { Dependencies } from "./types.js";
 
 /**
@@ -32,6 +33,7 @@ export function createDefaultDependencies(): Dependencies {
 			return execFileSync(file, args, options) as string;
 		},
 		homedir: () => os.homedir(),
+		agentDir: () => getAgentDir(),
 		env: process.env,
 	};
 }

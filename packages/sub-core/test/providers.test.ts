@@ -8,7 +8,7 @@ import { CodexProvider } from "../src/providers/impl/codex.js";
 import { KiroProvider } from "../src/providers/impl/kiro.js";
 import { ZaiProvider } from "../src/providers/impl/zai.js";
 import { GrokProvider } from "../src/providers/impl/grok.js";
-import { createDeps, createJsonResponse, getAuthPath } from "./helpers.js";
+import { createDeps, createJsonResponse, getAuthPath, getPoolPath } from "./helpers.js";
 import type { UsageSnapshot } from "../src/types.js";
 
 function withAuth(files: Map<string, string>, payload: Record<string, unknown>, home: string): void {
@@ -316,6 +316,102 @@ test("codex includes additional rate limits for model-specific usage", async () 
 	assertWindow(usage, "1h");
 	assertWindow(usage, "GPT-5.3-Codex-Spark 5h");
 	assertWindow(usage, "GPT-5.3-Codex-Spark Week");
+});
+
+test("codex resolves the rotator's current credential id from its pool", async () => {
+	const provider = new CodexProvider();
+	let authorization: string | undefined;
+	let accountIdHeader: string | undefined;
+	const { deps, files } = createDeps({
+		fetch: async (_url, init) => {
+			authorization = (init as any)?.headers?.Authorization;
+			accountIdHeader = (init as any)?.headers?.["ChatGPT-Account-Id"];
+			return createJsonResponse({ rate_limit: { primary_window: { used_percent: 1 } } });
+		},
+	});
+	files.set(
+		getPoolPath(deps.homedir()),
+		JSON.stringify({
+			version: 2,
+			credentials: [
+				{ credentialId: "user:b", access: "b-token", accountId: "ws-b" },
+				{ credentialId: "user:a", access: "a-token", accountId: "ws-a" },
+			],
+		}),
+	);
+	deps.resolveActiveCodexCredential = async () => "user:a";
+
+	await provider.fetchUsage(deps);
+	assert.equal(authorization, "Bearer a-token");
+	assert.equal(accountIdHeader, "ws-a");
+});
+
+test("codex env token overrides the rotator pool", async () => {
+	const provider = new CodexProvider();
+	let authorization: string | undefined;
+	const { deps, files } = createDeps({
+		env: { OPENAI_CODEX_OAUTH_TOKEN: "env-token" },
+		fetch: async (_url, init) => {
+			authorization = (init as any)?.headers?.Authorization;
+			return createJsonResponse({ rate_limit: { primary_window: { used_percent: 1 } } });
+		},
+	});
+	files.set(
+		getPoolPath(deps.homedir()),
+		JSON.stringify({ version: 2, credentials: [{ credentialId: "user:a", access: "a-token", accountId: "ws-a" }] }),
+	);
+	deps.resolveActiveCodexCredential = async () => "user:a";
+
+	await provider.fetchUsage(deps);
+	assert.equal(authorization, "Bearer env-token");
+});
+
+test("codex skips the rotator sentinel in canonical auth.json", async () => {
+	const provider = new CodexProvider();
+	const { deps, files } = createDeps({
+		fetch: async () => createJsonResponse({ rate_limit: { primary_window: { used_percent: 1 } } }),
+	});
+	withAuth(files, { "openai-codex": { access: "rotator-managed", accountId: "rotator-managed" } }, deps.homedir());
+
+	const usage = await provider.fetchUsage(deps);
+	assert.equal(usage.error?.code, "NO_CREDENTIALS");
+});
+
+test("codex falls back to canonical auth when the rotator reports no current credential", async () => {
+	const provider = new CodexProvider();
+	let authorization: string | undefined;
+	const { deps, files } = createDeps({
+		fetch: async (_url, init) => {
+			authorization = (init as any)?.headers?.Authorization;
+			return createJsonResponse({ rate_limit: { primary_window: { used_percent: 1 } } });
+		},
+	});
+	withAuth(files, { "openai-codex": { access: "token", accountId: "acct" } }, deps.homedir());
+	deps.resolveActiveCodexCredential = async () => undefined;
+
+	await provider.fetchUsage(deps);
+	assert.equal(authorization, "Bearer token");
+});
+
+test("codex resolves credentials from a custom agentDir", async () => {
+	const provider = new CodexProvider();
+	let authorization: string | undefined;
+	const customDir = "/custom/agent";
+	const { deps, files } = createDeps({
+		agentDir: () => customDir,
+		fetch: async (_url, init) => {
+			authorization = (init as any)?.headers?.Authorization;
+			return createJsonResponse({ rate_limit: { primary_window: { used_percent: 1 } } });
+		},
+	});
+	files.set(
+		`${customDir}/codex-pool.json`,
+		JSON.stringify({ version: 2, credentials: [{ credentialId: "user:a", access: "pool-token", accountId: "ws-a" }] }),
+	);
+	deps.resolveActiveCodexCredential = async () => "user:a";
+
+	await provider.fetchUsage(deps);
+	assert.equal(authorization, "Bearer pool-token");
 });
 
 test("kiro parses percentage and reset date", async () => {
